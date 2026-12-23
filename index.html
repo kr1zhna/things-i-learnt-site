@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Things I Learnt</title>
+<style>
+  :root {
+    --bg: #f6f3ee; --card: #ffffff; --ink: #2b2a28; --muted: #77726a;
+    --line: #e6e0d6; --accent: #c8643b; --accent-soft: #f6e4da;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1c1b19; --card:#262522; --ink:#ece8e1; --muted:#9d978d; --line:#38352f; --accent:#e08a62; --accent-soft:#3a2b23; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--ink); line-height:1.5; }
+  header { padding: 32px 24px 8px; max-width: 1100px; margin: 0 auto; display:flex; flex-wrap:wrap; gap:16px; align-items:end; justify-content:space-between; }
+  h1 { margin:0; font-size: 2rem; letter-spacing:-0.02em; }
+  header p { margin:4px 0 0; color:var(--muted); }
+  .toolbar { display:flex; gap:8px; flex-wrap:wrap; }
+  input, textarea { font:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 12px; }
+  textarea { width:100%; resize:vertical; }
+  button { font:inherit; cursor:pointer; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:10px; padding:7px 14px; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.link { border:none; background:none; padding:2px 6px; color:var(--muted); font-size:.85rem; }
+  button.link:hover { color:var(--accent); }
+  .tabs { max-width:1100px; margin: 16px auto 0; padding: 0 24px; display:flex; gap:8px; flex-wrap:wrap; }
+  .tab { border-radius:999px; padding:6px 16px; }
+  .tab.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+  main { max-width:1100px; margin: 0 auto; padding: 20px 24px 60px; display:grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap:20px; align-items:start; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:20px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .cat-label { display:inline-block; font-size:.75rem; text-transform:uppercase; letter-spacing:.08em; color:var(--accent); background:var(--accent-soft); padding:2px 10px; border-radius:999px; }
+  .card h2 { font-size:1.15rem; margin:10px 0 12px; }
+  ol { margin:0; padding-left: 0; list-style:none; counter-reset: pt; }
+  ol li { counter-increment: pt; position:relative; padding: 10px 0 10px 40px; border-top:1px solid var(--line); }
+  ol li:first-child { border-top:none; }
+  ol li::before { content: counter(pt); position:absolute; left:0; top:10px; width:28px; height:28px; border-radius:50%; background:var(--accent-soft); color:var(--accent); font-weight:600; display:grid; place-items:center; font-size:.9rem; }
+  .pt-title { font-weight:600; }
+  .pt-detail { color:var(--muted); font-size:.93rem; }
+  .refs { margin-top:14px; padding-top:12px; border-top:1px dashed var(--line); font-size:.9rem; }
+  .refs h3 { font-size:.75rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 6px; }
+  .refs a { color:var(--accent); word-break:break-all; }
+  .refs ul { margin:0; padding-left:18px; }
+  .actions { display:flex; gap:4px; flex-wrap:wrap; margin-top:10px; }
+  .row-actions { display:none; }
+  li:hover .row-actions, .refs li:hover .row-actions { display:inline; }
+  .empty { grid-column: 1/-1; text-align:center; color:var(--muted); padding:40px; }
+  dialog { border:1px solid var(--line); border-radius:var(--radius); background:var(--card); color:var(--ink); width:min(460px, 92vw); padding:20px; }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog label { display:block; font-size:.85rem; color:var(--muted); margin:10px 0 4px; }
+  dialog input { width:100%; }
+  dialog .btns { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+  mark { background: var(--accent-soft); color: inherit; border-radius:3px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Things I Learnt</h1>
+    <p>Useful reminders worth remembering.</p>
+  </div>
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="Search…">
+    <button class="primary" id="addSection">+ New card</button>
+    <button id="exportBtn" title="Download a backup">Export</button>
+    <button id="importBtn" title="Load a backup">Import</button>
+    <input type="file" id="importFile" accept="application/json" hidden>
+  </div>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<main id="board"></main>
+
+<dialog id="dlg">
+  <form method="dialog" id="dlgForm">
+    <h3 id="dlgTitle" style="margin:0"></h3>
+    <div id="dlgFields"></div>
+    <div class="btns">
+      <button type="button" onclick="this.closest('dialog').close('cancel')">Cancel</button>
+      <button class="primary" value="ok">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const KEY = 'things-i-learnt-v1';
+const seed = {
+  sections: [
+    {
+      id: 's1',
+      category: 'Parenting',
+      title: 'Things you should force your child to do (without feeling guilty)',
+      points: [
+        { title: 'Sleep on time', detail: 'Required for emotional control, learning, etc.' },
+        { title: 'Talk to different kinds of people', detail: 'Children learn through interaction: behaviour & boundaries, who/what is safe, navigating the social environment — it helps them build judgement.' },
+        { title: 'Do household chores', detail: 'Helps build executive function; helps with independent study.' },
+        { title: 'Manage their own things', detail: 'Helps build organization & time management skills.' },
+        { title: 'Move their body', detail: 'Movement helps with brain development and relieves stress.' },
+        { title: 'Be bored', detail: 'Helps them use their imagination and think creatively.' },
+        { title: 'Wait', detail: 'Waiting is self-regulation practice: delayed gratification, impulse control, focus.' }
+      ],
+      refs: [ { label: 'YouTube video', url: 'https://www.youtube.com/watch?v=FgQRmX1tdRQ' } ]
+    }
+  ]
+};
+
+let data = load();
+let activeCat = 'All';
+let query = '';
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || structuredClone(seed); }
+  catch { return structuredClone(seed); }
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(data)); render(); }
+const uid = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function hl(s) {
+  const e = esc(s);
+  if (!query) return e;
+  const q = esc(query).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return e.replace(new RegExp(q, 'gi'), m => `<mark>${m}</mark>`);
+}
+const safeUrl = u => /^https?:\/\//i.test(u) ? u : 'https://' + u;
+
+function categories() { return [...new Set(data.sections.map(s => s.category))]; }
+
+function matches(s) {
+  if (!query) return true;
+  const q = query.toLowerCase();
+  const text = [s.category, s.title, ...s.points.flatMap(p => [p.title, p.detail]), ...s.refs.flatMap(r => [r.label, r.url])].join(' ').toLowerCase();
+  return text.includes(q);
+}
+
+function render() {
+  const cats = categories();
+  if (activeCat !== 'All' && !cats.includes(activeCat)) activeCat = 'All';
+  document.getElementById('tabs').innerHTML = ['All', ...cats].map(c =>
+    `<button class="tab ${c === activeCat ? 'active' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
+
+  const list = data.sections.filter(s => (activeCat === 'All' || s.category === activeCat) && matches(s));
+  const board = document.getElementById('board');
+  if (!list.length) { board.innerHTML = `<div class="empty">Nothing here yet.</div>`; return; }
+  board.innerHTML = list.map(s => `
+    <article class="card" data-id="${s.id}">
+      <span class="cat-label">${hl(s.category)}</span>
+      <h2>${hl(s.title)}</h2>
+      <ol>${s.points.map((p, i) => `
+        <li><div class="pt-title">${hl(p.title)}
+          <span class="row-actions"><button class="link" data-act="editPoint" data-i="${i}">edit</button><button class="link" data-act="delPoint" data-i="${i}">delete</button></span></div>
+          ${p.detail ? `<div class="pt-detail">${hl(p.detail)}</div>` : ''}</li>`).join('')}
+      </ol>
+      ${s.refs.length ? `<div class="refs"><h3>References</h3><ul>${s.refs.map((r, i) => `
+        <li><a href="${esc(safeUrl(r.url))}" target="_blank" rel="noopener">${hl(r.label || r.url)}</a>
+          <span class="row-actions"><button class="link" data-act="delRef" data-i="${i}">delete</button></span></li>`).join('')}</ul></div>` : ''}
+      <div class="actions">
+        <button class="link" data-act="addPoint">+ point</button>
+        <button class="link" data-act="addRef">+ reference</button>
+        <button class="link" data-act="editSection">edit card</button>
+        <button class="link" data-act="delSection">delete card</button>
+      </div>
+    </article>`).join('');
+}
+
+// Generic form dialog: fields = [{name,label,value,type}]
+function ask(title, fields) {
+  return new Promise(resolve => {
+    const dlg = document.getElementById('dlg');
+    document.getElementById('dlgTitle').textContent = title;
+    document.getElementById('dlgFields').innerHTML = fields.map(f => `
+      <label>${esc(f.label)}</label>
+      ${f.type === 'textarea'
+        ? `<textarea name="${f.name}" rows="3">${esc(f.value)}</textarea>`
+        : `<input name="${f.name}" value="${esc(f.value)}" ${f.list ? `list="dl-${f.name}"` : ''} ${f.required ? 'required' : ''}>
+           ${f.list ? `<datalist id="dl-${f.name}">${f.list.map(o => `<option value="${esc(o)}">`).join('')}</datalist>` : ''}`}`).join('');
+    dlg.onclose = () => {
+      if (dlg.returnValue !== 'ok') return resolve(null);
+      const out = {};
+      fields.forEach(f => out[f.name] = dlg.querySelector(`[name="${f.name}"]`).value.trim());
+      resolve(out);
+    };
+    dlg.returnValue = '';
+    dlg.showModal();
+  });
+}
+
+document.getElementById('addSection').onclick = async () => {
+  const r = await ask('New card', [
+    { name: 'category', label: 'Category', value: activeCat === 'All' ? '' : activeCat, list: categories(), required: true },
+    { name: 'title', label: 'Heading', value: '', required: true }
+  ]);
+  if (!r) return;
+  data.sections.push({ id: uid(), category: r.category, title: r.title, points: [], refs: [] });
+  save();
+};
+
+document.getElementById('tabs').onclick = e => {
+  const b = e.target.closest('[data-cat]'); if (!b) return;
+  activeCat = b.dataset.cat; render();
+};
+document.getElementById('search').oninput = e => { query = e.target.value.trim(); render(); };
+
+document.getElementById('board').onclick = async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const s = data.sections.find(x => x.id === b.closest('.card').dataset.id);
+  const i = +b.dataset.i;
+  switch (b.dataset.act) {
+    case 'addPoint': {
+      const r = await ask('Add point', [{ name: 'title', label: 'Point', value: '', required: true }, { name: 'detail', label: 'Why / details', value: '', type: 'textarea' }]);
+      if (r) { s.points.push(r); save(); } break;
+    }
+    case 'editPoint': {
+      const r = await ask('Edit point', [{ name: 'title', label: 'Point', value: s.points[i].title, required: true }, { name: 'detail', label: 'Why / details', value: s.points[i].detail, type: 'textarea' }]);
+      if (r) { s.points[i] = r; save(); } break;
+    }
+    case 'delPoint': if (confirm('Delete this point?')) { s.points.splice(i, 1); save(); } break;
+    case 'addRef': {
+      const r = await ask('Add reference', [{ name: 'url', label: 'Link', value: '', required: true }, { name: 'label', label: 'Label (optional)', value: '' }]);
+      if (r) { s.refs.push(r); save(); } break;
+    }
+    case 'delRef': if (confirm('Delete this reference?')) { s.refs.splice(i, 1); save(); } break;
+    case 'editSection': {
+      const r = await ask('Edit card', [{ name: 'category', label: 'Category', value: s.category, list: categories(), required: true }, { name: 'title', label: 'Heading', value: s.title, required: true }]);
+      if (r) { Object.assign(s, r); save(); } break;
+    }
+    case 'delSection': if (confirm(`Delete the card "${s.title}" and all its points?`)) { data.sections = data.sections.filter(x => x !== s); save(); } break;
+  }
+};
+
+document.getElementById('exportBtn').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  a.download = 'things-i-learnt.json';
+  a.click();
+};
+document.getElementById('importBtn').onclick = () => document.getElementById('importFile').click();
+document.getElementById('importFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.sections)) throw 0;
+    if (confirm('Replace the current board with this backup?')) { data = d; save(); }
+  } catch { alert('That file is not a valid backup.'); }
+  e.target.value = '';
+};
+
+render();
+</script>
+</body>
+</html>
